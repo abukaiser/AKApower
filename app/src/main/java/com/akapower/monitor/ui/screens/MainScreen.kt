@@ -48,15 +48,25 @@ import com.akapower.monitor.data.Formatters
 import com.akapower.monitor.data.RowKind
 import com.akapower.monitor.data.SortBy
 import com.akapower.monitor.data.UidUsage
+import com.akapower.monitor.data.UsageRange
 import com.akapower.monitor.data.UsageSnapshot
-import com.akapower.monitor.ui.MainViewModel
 import com.akapower.monitor.ui.UiState
 import java.util.Date
 
+/** Everything the main screen can ask for; keeps the screen previewable/testable without a ViewModel. */
+class MainActions(
+    val onRefresh: () -> Unit = {},
+    val onRange: (UsageRange) -> Unit = {},
+    val onSort: (SortBy) -> Unit = {},
+    val onSelect: (Int) -> Unit = {},
+    val onBattery: (BatterySnapshot) -> Unit = {},
+    val onOpenUsageSettings: (android.content.Context) -> Unit = {},
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MainScreen(vm: MainViewModel, ui: UiState, data: CacheState) {
-    BatteryListener(vm::onBattery)
+fun MainScreen(ui: UiState, data: CacheState, actions: MainActions) {
+    BatteryListener(actions.onBattery)
     val granted = data.usageAccessGranted == true
     val snap = data.snapshots[ui.range]
     val loading = ui.range in ui.loading
@@ -67,7 +77,7 @@ fun MainScreen(vm: MainViewModel, ui: UiState, data: CacheState) {
                 title = { Text("AKApower") },
                 actions = {
                     if (granted) {
-                        IconButton(onClick = vm::refreshCurrent, enabled = !loading) {
+                        IconButton(onClick = actions.onRefresh, enabled = !loading) {
                             Icon(Icons.Default.Refresh, contentDescription = "Refresh")
                         }
                     }
@@ -83,14 +93,14 @@ fun MainScreen(vm: MainViewModel, ui: UiState, data: CacheState) {
             item { BatteryCard(data.battery) }
 
             if (!granted) {
-                item { PermissionCard(vm, ui) }
+                item { PermissionCard(ui, actions.onOpenUsageSettings) }
             } else {
-                item { RangeSelector(ui.range, vm::setRange, Modifier.fillMaxWidth()) }
+                item { RangeSelector(ui.range, actions.onRange, Modifier.fillMaxWidth()) }
                 item {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("Sort:", style = MaterialTheme.typography.labelLarge)
                         SortBy.entries.forEach { s ->
-                            FilterChip(selected = ui.sort == s, onClick = { vm.setSort(s) }, label = { Text(s.label) })
+                            FilterChip(selected = ui.sort == s, onClick = { actions.onSort(s) }, label = { Text(s.label) })
                         }
                     }
                 }
@@ -109,7 +119,7 @@ fun MainScreen(vm: MainViewModel, ui: UiState, data: CacheState) {
                         }
                     }
                     items(rows, key = { it.uid }) { row ->
-                        UsageRow(row, snap) { vm.select(row.uid) }
+                        UsageRow(row, snap) { actions.onSelect(row.uid) }
                         HorizontalDivider()
                     }
                 }
@@ -153,7 +163,7 @@ private fun BatteryCard(battery: BatterySnapshot?) {
 }
 
 @Composable
-private fun PermissionCard(vm: MainViewModel, ui: UiState) {
+private fun PermissionCard(ui: UiState, onOpenUsageSettings: (android.content.Context) -> Unit) {
     val context = LocalContext.current
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -163,7 +173,7 @@ private fun PermissionCard(vm: MainViewModel, ui: UiState) {
                 else "Per-app Wi-Fi and mobile data can't be read without it. It may have been turned off in Settings.",
                 color = MaterialTheme.colorScheme.onErrorContainer,
             )
-            Button(onClick = { vm.openUsageAccessSettings(context) }) { Text("Open Usage Access settings") }
+            Button(onClick = { onOpenUsageSettings(context) }) { Text("Open Usage Access settings") }
         }
     }
 }

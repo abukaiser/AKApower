@@ -34,6 +34,17 @@ android {
     buildFeatures {
         compose = true
     }
+    testOptions {
+        unitTests {
+            // Robolectric needs merged resources/manifest to run Android code on the JVM.
+            isIncludeAndroidResources = true
+            all {
+                it.maxHeapSize = "2g"
+                // Where screenshot tests write PNGs.
+                it.systemProperty("screenshot.dir", rootProject.file("docs/screenshots").absolutePath)
+            }
+        }
+    }
     lint {
         // Usage Access is a special-access permission granted by the user in Settings.
         disable += "ProtectedPermissions"
@@ -61,4 +72,12 @@ dependencies {
     implementation(libs.androidx.work.runtime.ktx)
 
     testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
+    testImplementation(libs.androidx.test.ext.junit)
+    testImplementation(libs.androidx.work.testing)
+    testImplementation(libs.androidx.glance.appwidget.testing)
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
 }

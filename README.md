@@ -16,6 +16,22 @@ It uses only public Android APIs. It needs no root, ADB, Shizuku, hidden APIs, o
 Accessibility access. It has **no internet permission**, no account, no backend, and no analytics.
 All records stay in the app's private storage on the phone, and cloud backup is disabled.
 
+## Screenshots
+
+Rendered from the real code with sample data (see "Automated tests" below). On your phone,
+colours follow your wallpaper (Material You), and real app icons replace the "#" placeholders.
+
+| Widget 4×2 (light) | Widget 4×2 (dark) | Widget at minimum size |
+|---|---|---|
+| ![](docs/screenshots/widget_4x2_light.png) | ![](docs/screenshots/widget_4x2_dark.png) | ![](docs/screenshots/widget_min_250x110.png) |
+
+| Main list | Dark mode | App detail | Usage Access off |
+|---|---|---|---|
+| ![](docs/screenshots/app_main_light.png) | ![](docs/screenshots/app_main_dark.png) | ![](docs/screenshots/app_detail.png) | ![](docs/screenshots/app_permission_off.png) |
+
+More renders are in `docs/screenshots/`: narrow and 4×3 widget sizes, the setup-needed and
+stale/failed widget states, and the onboarding screen.
+
 ---
 
 ## Requirements
@@ -149,6 +165,33 @@ The ↻ button and opening the app always refresh immediately. The footer shows
   the previous 6 days. **This month** starts on the 1st. Android stores history in time buckets,
   so range edges are approximate, as they are in Settings.
 - Sizes use decimal units (1 MB = 1,000,000 bytes), like Android's own screens.
+
+---
+
+## Automated tests
+
+`./gradlew testDebugUnitTest` runs 46 JVM tests (Robolectric, simulating Android 14 / API 34):
+
+- **Data query:** Wi-Fi and mobile are queried separately with a `null` subscriber ID. A failure
+  on one network marks only that network "unavailable", and its partial numbers are discarded.
+  Both failing counts as a failed refresh. Missing or mid-query-revoked permission is reported as
+  a permission problem, not as a failure. No traffic gives a real zero.
+- **Per-UID totals:** buckets are summed exactly once, and special UIDs (removed apps, tethering,
+  root) are preserved.
+- **App names:** single app, shared UID (grouped), system, removed, tethering and unknown UIDs.
+- **Usage Access check:** follows AppOps allowed, ignored and default modes, including revocation.
+- **Battery:** level and charging state parsing. The Battery usage button opens the system screen,
+  or falls back to Settings with a "search for Battery usage" hint.
+- **Cache:** JSON save/load round trip.
+- **Widget:** content and button wiring (Battery usage, Refresh, open app, Set up). It also checks
+  "0 B" vs "—", the stale and failed flags, yesterday's data not being labelled Today, and that the
+  110 dp compact layout fits all 3 rows.
+- **Background work:** the first widget schedules the ~30-minute work, and removing the last one
+  cancels it. A revoked permission is recorded. A failed refresh keeps the old data and retries.
+- **Screenshots:** the real screens and real widget `RemoteViews` are rendered to `docs/screenshots/`.
+
+These tests can't stand in for the phone: Robolectric has no real network statistics, HiOS
+launcher, or HiOS Settings. That's what the checklist below is for.
 
 ---
 

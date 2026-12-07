@@ -97,6 +97,11 @@ class UsageCache private constructor(private val file: AtomicFile) {
 
         @Volatile private var instance: UsageCache? = null
 
+        /** Tests only: forget the in-memory singleton. */
+        internal fun resetForTests() {
+            instance = null
+        }
+
         fun get(context: Context): UsageCache = instance ?: synchronized(this) {
             instance ?: UsageCache(AtomicFile(File(context.applicationContext.filesDir, "usage_cache.json")))
                 .also { instance = it }

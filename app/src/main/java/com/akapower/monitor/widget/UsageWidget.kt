@@ -7,7 +7,6 @@ import android.text.format.DateUtils
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -63,7 +62,8 @@ import java.util.Date
 
 class UsageWidget : GlanceAppWidget() {
 
-    override val sizeMode = SizeMode.Responsive(setOf(NARROW, STANDARD, TALL))
+    // Exact: lay out for the real size the launcher gives (HiOS 4×2 cells vary by grid setting).
+    override val sizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         // Render from the cache immediately; the worker fills in fresh data later.
@@ -74,48 +74,56 @@ class UsageWidget : GlanceAppWidget() {
 
         provideContent {
             val state by cache.state.collectAsState()
-            val colors = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                GlanceTheme.colors // Material You, follows light/dark automatically
-            } else {
-                ColorProviders(light = AkaLightColors, dark = AkaDarkColors)
-            }
-            GlanceTheme(colors = colors) { WidgetBody(state) }
+            WidgetContent(state)
         }
     }
 
     companion object {
-        private val NARROW = DpSize(180.dp, 110.dp)
-        private val STANDARD = DpSize(250.dp, 110.dp)
-        private val TALL = DpSize(250.dp, 180.dp)
-
         suspend fun refreshAll(context: Context) = UsageWidget().updateAll(context)
     }
 }
+
+/** Themed widget UI for a given cache state (also used by tests and screenshots). */
+@Composable
+internal fun WidgetContent(state: CacheState) {
+    val colors = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        GlanceTheme.colors // Material You, follows light/dark automatically
+    } else {
+        ColorProviders(light = AkaLightColors, dark = AkaDarkColors)
+    }
+    GlanceTheme(colors = colors) { WidgetBody(state) }
+}
+
+/** Layout tier from the widget's real size (SizeMode.Exact). */
+private enum class Tier { COMPACT, NORMAL, TALL }
 
 @Composable
 private fun WidgetBody(state: CacheState) {
     val context = LocalContext.current
     val size = LocalSize.current
-    val tall = size.height >= 170.dp
+    val tier = when {
+        size.height < 130.dp -> Tier.COMPACT // 2 rows on dense launchers; everything must fit in ~110dp
+        size.height < 170.dp -> Tier.NORMAL
+        else -> Tier.TALL
+    }
     val narrow = size.width < 230.dp
-    val body: TextUnit = if (tall) 14.sp else 12.sp
-    val small: TextUnit = if (tall) 12.sp else 10.sp
+    val body: TextUnit = when (tier) { Tier.COMPACT -> 11.sp; Tier.NORMAL -> 12.sp; Tier.TALL -> 14.sp }
+    val small: TextUnit = if (tier == Tier.TALL) 12.sp else 10.sp
     val onSurface = GlanceTheme.colors.onSurface
     val muted = GlanceTheme.colors.onSurfaceVariant
+    val now = System.currentTimeMillis()
+    val snap = state.snapshots[UsageRange.TODAY]
+    val failure = state.failures[UsageRange.TODAY]
 
     Column(
         modifier = GlanceModifier
             .fillMaxSize()
             .background(GlanceTheme.colors.widgetBackground)
             .cornerRadius(16.dp)
-            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .padding(horizontal = 12.dp, vertical = if (tier == Tier.COMPACT) 4.dp else 8.dp)
             .clickable(actionStartActivity<MainActivity>()),
     ) {
-        Header(state, tall)
-
-        val now = System.currentTimeMillis()
-        val snap = state.snapshots[UsageRange.TODAY]
-        val failure = state.failures[UsageRange.TODAY]
+        Header(state, tier)
 
         when {
             state.usageAccessGranted == false -> {
@@ -136,16 +144,19 @@ private fun WidgetBody(state: CacheState) {
 
             else -> Column(modifier = GlanceModifier.defaultWeight().fillMaxWidth()) {
                 val isToday = snap.startMillis == TimeRanges.startOfToday(now)
-                val title = if (isToday) "Today" else
+                var title = if (isToday) "Today" else
                     "From " + DateFormat.getMediumDateFormat(context).format(Date(snap.startMillis))
+                // Compact: no separate footer row, so the refresh time and flags go in the heading.
+                if (tier == Tier.COMPACT) title = (listOf(title) + statusParts(context, state, short = true)).joinToString(" · ")
                 ColumnHeadings(title, narrow, small, muted)
                 val top = snap.sorted(SortBy.TOTAL).take(3)
                 if (top.isEmpty()) {
                     Text("No app used data yet today.", style = TextStyle(color = onSurface, fontSize = body))
                 }
+                val rowPad = when (tier) { Tier.COMPACT -> 0.dp; Tier.NORMAL -> 1.dp; Tier.TALL -> 3.dp }
                 top.forEach { row ->
                     Row(
-                        modifier = GlanceModifier.fillMaxWidth().padding(vertical = if (tall) 3.dp else 1.dp),
+                        modifier = GlanceModifier.fillMaxWidth().padding(vertical = rowPad),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
@@ -161,45 +172,53 @@ private fun WidgetBody(state: CacheState) {
             }
         }
 
-        Footer(state, small, muted)
+        if (tier != Tier.COMPACT || snap == null || state.usageAccessGranted == false) {
+            val parts = statusParts(context, state, short = false)
+            if (parts.isNotEmpty()) {
+                Text(parts.joinToString(" · "), style = TextStyle(color = muted, fontSize = small), maxLines = 1)
+            }
+        }
     }
 }
 
 @Composable
-private fun Header(state: CacheState, tall: Boolean) {
+private fun Header(state: CacheState, tier: Tier) {
     val b = state.battery
+    val compact = tier == Tier.COMPACT
     Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(
             b?.percent?.let { "$it%" } ?: "–%",
             style = TextStyle(
                 color = GlanceTheme.colors.primary,
-                fontSize = if (tall) 22.sp else 18.sp,
+                fontSize = when (tier) { Tier.COMPACT -> 16.sp; Tier.NORMAL -> 18.sp; Tier.TALL -> 22.sp },
                 fontWeight = FontWeight.Bold,
             ),
         )
         Spacer(GlanceModifier.width(6.dp))
         Text(
             b?.let { BatteryReader.describe(it) } ?: "",
-            style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 12.sp),
+            style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = if (compact) 11.sp else 12.sp),
             maxLines = 1,
             modifier = GlanceModifier.defaultWeight(),
         )
-        IconTarget(R.drawable.ic_battery_usage, "Battery usage", actionStartActivity<BatteryUsageActivity>())
-        IconTarget(R.drawable.ic_refresh, "Refresh", actionRunCallback<RefreshAction>())
+        IconTarget(R.drawable.ic_battery_usage, "Battery usage", actionStartActivity<BatteryUsageActivity>(), compact)
+        IconTarget(R.drawable.ic_refresh, "Refresh", actionRunCallback<RefreshAction>(), compact)
     }
 }
 
 @Composable
-private fun IconTarget(res: Int, description: String, action: androidx.glance.action.Action) {
+private fun IconTarget(res: Int, description: String, action: androidx.glance.action.Action, compact: Boolean) {
+    // 32dp is the smallest comfortable touch target that still fits a 110dp-tall widget.
+    val box = if (compact) 32.dp else 36.dp
     Box(
-        modifier = GlanceModifier.size(36.dp).cornerRadius(18.dp).clickable(action),
+        modifier = GlanceModifier.size(box).cornerRadius(box / 2).clickable(action),
         contentAlignment = Alignment.Center,
     ) {
         Image(
             provider = ImageProvider(res),
             contentDescription = description,
             colorFilter = ColorFilter.tint(GlanceTheme.colors.onSurface),
-            modifier = GlanceModifier.size(22.dp),
+            modifier = GlanceModifier.size(if (compact) 20.dp else 22.dp),
         )
     }
 }
@@ -207,7 +226,7 @@ private fun IconTarget(res: Int, description: String, action: androidx.glance.ac
 @Composable
 private fun ColumnHeadings(title: String, narrow: Boolean, size: TextUnit, color: ColorProvider) {
     Row(modifier = GlanceModifier.fillMaxWidth()) {
-        Text(title, style = TextStyle(color = color, fontSize = size), modifier = GlanceModifier.defaultWeight())
+        Text(title, style = TextStyle(color = color, fontSize = size), maxLines = 1, modifier = GlanceModifier.defaultWeight())
         ValueCell("Wi-Fi", narrow, size, color)
         ValueCell("Mobile", narrow, size, color)
     }
@@ -223,26 +242,22 @@ private fun ValueCell(text: String, narrow: Boolean, size: TextUnit, color: Colo
     )
 }
 
-@Composable
-private fun Footer(state: CacheState, size: TextUnit, color: ColorProvider) {
-    val context = LocalContext.current
+/** Refresh time and warnings: "Updated 3:50 PM · may be out of date · last refresh failed". */
+private fun statusParts(context: Context, state: CacheState, short: Boolean): List<String> {
     val now = System.currentTimeMillis()
     val snap = state.snapshots[UsageRange.TODAY]
     val failure = state.failures[UsageRange.TODAY]
     val parts = mutableListOf<String>()
     if (snap != null) {
-        parts += "Updated " + DateFormat.getTimeFormat(context).format(Date(snap.refreshedAt))
-        if (now - snap.refreshedAt > 90 * DateUtils.MINUTE_IN_MILLIS) parts += "may be out of date"
+        val time = DateFormat.getTimeFormat(context).format(Date(snap.refreshedAt))
+        parts += if (short) time else "Updated $time"
+        if (now - snap.refreshedAt > 90 * DateUtils.MINUTE_IN_MILLIS) parts += if (short) "old" else "may be out of date"
     }
-    if (failure != null && (snap == null || failure.at > snap.refreshedAt)) parts += "last refresh failed"
+    if (failure != null && (snap == null || failure.at > snap.refreshedAt)) {
+        parts += if (short) "failed" else "last refresh failed"
+    }
     if (state.refreshRequestedAt > 0 && now - state.refreshRequestedAt < 2 * DateUtils.MINUTE_IN_MILLIS) {
         parts += "refreshing…"
     }
-    if (parts.isNotEmpty()) {
-        Text(
-            parts.joinToString(" · "),
-            style = TextStyle(color = color, fontSize = size),
-            maxLines = 1,
-        )
-    }
+    return parts
 }
