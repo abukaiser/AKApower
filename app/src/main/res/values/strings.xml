@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">AKApower</string>
+    <string name="widget_name">Data &amp; battery</string>
+    <string name="widget_description">Battery level and today\'s top 3 apps by Wi-Fi + mobile data</string>
+    <string name="battery_usage_fallback_hint">Battery usage screen not found. In Settings, search for “Battery usage”.</string>
+    <string name="usage_access_fallback_hint">In Settings, search for “Usage access” and turn it on for AKApower.</string>
+</resources>

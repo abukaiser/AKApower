@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="preview_bg">#FF1B211F</color>
+    <color name="preview_fg">#FFE0E4E1</color>
+    <color name="preview_muted">#FFA9B2AD</color>
+</resources>
