@@ -69,6 +69,7 @@ fun OnboardingScreen(ui: UiState, onOpenSettings: (android.content.Context) -> U
             TextButton(onClick = onSkip, modifier = Modifier.fillMaxWidth()) {
                 Text("Not now (battery only)")
             }
+            RestrictedSettingsHelp()
         }
     }
 }

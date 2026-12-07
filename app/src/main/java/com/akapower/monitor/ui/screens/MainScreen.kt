@@ -174,6 +174,7 @@ private fun PermissionCard(ui: UiState, onOpenUsageSettings: (android.content.Co
                 color = MaterialTheme.colorScheme.onErrorContainer,
             )
             Button(onClick = { onOpenUsageSettings(context) }) { Text("Open Usage Access settings") }
+            RestrictedSettingsHelp(textColor = MaterialTheme.colorScheme.onErrorContainer)
         }
     }
 }

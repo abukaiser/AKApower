@@ -92,3 +92,31 @@ fun AppIcon(pkg: String?, size: Dp = 40.dp) {
         ) { Text("#", color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }
+
+/** Steps for Android 13+ "App was denied access" / "Restricted setting" on sideloaded apps. */
+@Composable
+fun RestrictedSettingsHelp(textColor: androidx.compose.ui.graphics.Color = androidx.compose.ui.graphics.Color.Unspecified) {
+    if (!com.akapower.monitor.data.UsageAccess.restrictedSettingsPossible) return
+    val context = LocalContext.current
+    androidx.compose.foundation.layout.Column(
+        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp),
+    ) {
+        Text(
+            "Seeing “App was denied access” or “Restricted setting”?",
+            style = MaterialTheme.typography.titleSmall,
+            color = textColor,
+        )
+        Text(
+            "Android blocks this permission for apps installed from a file until you allow it once:\n" +
+                "1. Tap Open App info below.\n" +
+                "2. Tap ⋮ (top-right) › Allow restricted settings, then confirm with your PIN or fingerprint.\n" +
+                "3. Come back and tap Open Usage Access settings again.\n" +
+                "The ⋮ option only appears after Android has denied access once.",
+            style = MaterialTheme.typography.bodySmall,
+            color = textColor,
+        )
+        androidx.compose.material3.OutlinedButton(
+            onClick = { com.akapower.monitor.data.UsageAccess.openAppInfo(context) },
+        ) { Text("Open App info") }
+    }
+}

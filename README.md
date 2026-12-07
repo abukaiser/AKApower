@@ -106,6 +106,20 @@ On first launch the app explains why it needs Usage Access.
 3. Turn on **Permit usage access**. The wording may differ slightly.
 4. Press **Back**. The app rechecks the permission and loads your data.
 
+### If you see "App was denied access" or "Restricted setting"
+
+This is expected on Android 13 and newer. Android blocks sensitive permissions such as Usage
+Access for apps installed from an APK file until you allow them once:
+
+1. Tap **Close** on the dialog.
+2. Open **Settings › Apps › AKApower**. You can also long-press the app icon and tap **App info**,
+   or use the app's **Open App info** button.
+3. Tap **⋮** (top-right), then **Allow restricted settings**, and confirm with your PIN or fingerprint.
+   The ⋮ option only appears after Android has denied access once.
+4. Go back to **Usage access › AKApower** and turn it on.
+
+You only need to do this once per install. If you uninstall and reinstall, repeat it.
+
 If HiOS opens the main Settings screen instead, search Settings for **Usage access**.
 Without the permission, the battery card still works, and the app and widget show a
 **Set up** button.
@@ -221,6 +235,8 @@ hasn't changed yet, wait 15–30 minutes and refresh again, because Android publ
 - [ ] The widget shows **Set up** after you tap ↻, or within about 30 minutes.
 - [ ] Turn access back on through the app's button and press Back. Data loads again, and the
       widget returns to the list after ↻.
+- [ ] On a fresh install, turning on Usage Access shows "App was denied access". Follow the
+      app's **Open App info** steps (⋮ › Allow restricted settings), then turning it on succeeds.
 - [ ] On the first-launch screen, deny once (return without turning access on). The app says
       "Usage Access is still off".
 

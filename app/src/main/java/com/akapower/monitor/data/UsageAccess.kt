@@ -34,6 +34,28 @@ object UsageAccess {
         }
     }
 
+    /**
+     * Android 13+ blocks Usage Access for sideloaded apps ("restricted settings") until the
+     * user taps ⋮ › "Allow restricted settings" on the app's App info page. Apps can't detect
+     * or lift that block, so we open App info and show the steps.
+     */
+    val restrictedSettingsPossible: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+
+    fun openAppInfo(context: Context): Boolean {
+        val flags = if (context is android.app.Activity) 0 else Intent.FLAG_ACTIVITY_NEW_TASK
+        return try {
+            context.startActivity(
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+                    .addFlags(flags),
+            )
+            true
+        } catch (_: ActivityNotFoundException) {
+            false
+        } catch (_: SecurityException) {
+            false
+        }
+    }
+
     enum class Opened { APP_PAGE, LIST, GENERAL_SETTINGS, NOTHING }
 
     /**

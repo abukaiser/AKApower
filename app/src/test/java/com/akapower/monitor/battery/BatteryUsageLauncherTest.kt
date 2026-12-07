@@ -27,9 +27,9 @@ class BatteryUsageLauncherTest {
         shadowOf(app).checkActivities(true)
     }
 
-    private fun handle(action: String) {
+    private fun handle(action: String, data: android.net.Uri? = null) {
         shadowOf(app.packageManager).addResolveInfoForIntent(
-            Intent(action),
+            Intent(action, data),
             ResolveInfo().apply {
                 activityInfo = ActivityInfo().apply { packageName = "com.android.settings"; name = "Screen"; exported = true }
             },
@@ -42,6 +42,15 @@ class BatteryUsageLauncherTest {
         assertTrue(BatteryUsageLauncher.open(app))
         assertEquals(Intent.ACTION_POWER_USAGE_SUMMARY, shadowOf(app).nextStartedActivity.action)
         assertNull(ShadowToast.getTextOfLatestToast())
+    }
+
+    @Test
+    fun `Open App info goes to this app's details page (for Allow restricted settings)`() {
+        handle(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", app.packageName, null))
+        assertTrue(com.akapower.monitor.data.UsageAccess.openAppInfo(app))
+        val started = shadowOf(app).nextStartedActivity
+        assertEquals(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, started.action)
+        assertEquals("package:" + app.packageName, started.dataString)
     }
 
     @Test
